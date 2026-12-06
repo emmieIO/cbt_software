@@ -4,7 +4,7 @@ use Symfony\Component\Yaml\Yaml;
 
 test('deployment paths never automatically seed sample question bank content', function () {
     $root = dirname(__DIR__, 2);
-    foreach (['deploy.sh', '.github/workflows/deploy.yml'] as $path) {
+    foreach (['deploy.sh', 'restart-app.sh', '.github/workflows/deploy.yml'] as $path) {
         expect(file_get_contents($root.'/'.$path))->not->toContain('php artisan db:seed');
     }
 });

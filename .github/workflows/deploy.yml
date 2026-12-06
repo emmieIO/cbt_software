@@ -99,7 +99,9 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
           script: |
+            set -e
             cd /var/www/cbt_software
+            git pull --ff-only origin master
             
             # Immediate environment cleanup to prevent boot errors during git pull/composer install
             rm -f bootstrap/cache/*.php
@@ -139,5 +141,5 @@ jobs:
               sudo chown -R www-data:www-data storage bootstrap/cache public/build
               sudo chmod -R 775 storage bootstrap/cache
               
-              sudo systemctl restart frankenphp || php artisan queue:restart
+              bash ./restart-app.sh
             fi

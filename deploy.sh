@@ -38,10 +38,7 @@ php artisan view:cache
 sudo chown -R www-data:www-data storage bootstrap/cache public/build
 sudo chmod -R 775 storage bootstrap/cache
 
-# 5. Restart FrankenPHP
-sudo systemctl restart frankenphp
-
-# Ensure queue workers pick up the new release code
-php artisan queue:restart || true
+# 5. Restart the actual web process and gracefully reload queue workers
+bash ./restart-app.sh
 
 echo "✅ Site is live!"
