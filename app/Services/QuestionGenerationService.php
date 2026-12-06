@@ -12,15 +12,37 @@ use Throwable;
 
 class QuestionGenerationService
 {
-    public function __construct(private readonly QuestionDuplicateService $duplicates, private readonly GeneratedQuestionValidator $validator) {}
+    public function __construct(
+        private readonly QuestionDuplicateService $duplicates,
+        private readonly GeneratedQuestionValidator $validator,
+        private readonly AiCreditService $credits,
+    ) {}
+
+    /** @param array<string, mixed> $attributes @return array{run: QuestionGenerationRun, queued: bool} */
+    public function createAndQueue(array $attributes): array
+    {
+        [$run, $job] = DB::transaction(function () use ($attributes): array {
+            $run = QuestionGenerationRun::query()->create($attributes);
+
+            return [$run, $this->prepare($run)];
+        });
+
+        return ['run' => $run, 'queued' => $this->dispatch($run, $job)];
+    }
 
     public function queue(QuestionGenerationRun $run): bool
+    {
+        return $this->dispatch($run, $this->prepare($run));
+    }
+
+    private function prepare(QuestionGenerationRun $run): GenerateQuestionsFromKnowledgeJob
     {
         $job = new GenerateQuestionsFromKnowledgeJob($run->id);
         DB::transaction(function () use ($run, $job): void {
             $locked = QuestionGenerationRun::query()->lockForUpdate()->findOrFail($run->id);
             abort_if($locked->drafts()->exists(), 422, 'Existing drafts are preserved. Create a new generation instead.');
             abort_unless(in_array($locked->status, [QuestionGenerationRun::STATUS_PENDING, QuestionGenerationRun::STATUS_FAILED], true), 409);
+            $this->credits->reserve($locked, $job->queueJobId);
             $locked->update([
                 'queue_job_id' => $job->queueJobId,
                 'status' => QuestionGenerationRun::STATUS_PENDING,
@@ -29,6 +51,11 @@ class QuestionGenerationService
             ]);
         });
 
+        return $job;
+    }
+
+    private function dispatch(QuestionGenerationRun $run, GenerateQuestionsFromKnowledgeJob $job): bool
+    {
         try {
             $connection = config('queue.default');
             $retryAfter = config("queue.connections.{$connection}.retry_after");
@@ -37,12 +64,19 @@ class QuestionGenerationService
             }
             app(KnowledgeJobDispatcher::class)->dispatch($job);
         } catch (Throwable $exception) {
-            QuestionGenerationRun::query()->whereKey($run->id)->where('queue_job_id', $job->queueJobId)
-                ->where('status', QuestionGenerationRun::STATUS_PENDING)->update([
+            DB::transaction(function () use ($run, $job): void {
+                $locked = QuestionGenerationRun::query()->whereKey($run->id)->where('queue_job_id', $job->queueJobId)
+                    ->where('status', QuestionGenerationRun::STATUS_PENDING)->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+                $this->credits->release($locked->id, $job->queueJobId);
+                $locked->update([
                     'status' => QuestionGenerationRun::STATUS_FAILED,
                     'error' => 'Question generation could not be queued. Check the queue service and timeout configuration, then retry.',
                     'completed_at' => now(),
                 ]);
+            });
             report($exception);
 
             return false;

@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ConfirmationModal from '@/components/ConfirmationModal.vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const page = usePage();
@@ -159,10 +160,10 @@ const permissionLabel = (permission: string) =>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Role</label>
-                            <select v-model="form.role" class="mt-1">
+                            <CustomSelect aria-label="Role" v-model="form.role" class="mt-1">
                                 <option value="uploader">Uploader</option>
                                 <option value="admin">Admin</option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div v-if="form.role === 'uploader'" class="rounded-xl border border-gray-200 p-4 dark:border-green-900/60">
                             <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">Question Permissions</p>

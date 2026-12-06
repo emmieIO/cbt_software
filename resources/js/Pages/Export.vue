@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import { generate } from '@/actions/App/Http/Controllers/ExportController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
@@ -72,42 +73,42 @@ const submit = () => {
                     <div class="mt-4 space-y-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Exam Title</label>
-                            <select v-model="form.title" required class="mt-1">
+                            <CustomSelect aria-label="Exam title" v-model="form.title" required class="mt-1">
                                 <option value="" disabled>Select exam title</option>
                                 <option v-for="title in examTitles" :key="title" :value="title">{{ title }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="errors.title" class="mt-1 text-xs text-red-600">{{ errors.title }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Academic Session</label>
-                            <select v-model="form.academic_session_id" required class="mt-1">
+                            <CustomSelect aria-label="Academic session" v-model="form.academic_session_id" required class="mt-1">
                                 <option value="" disabled>Select academic session</option>
                                 <option v-for="session in academicSessions" :key="session.id" :value="session.id">{{ session.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="errors.academic_session_id" class="mt-1 text-xs text-red-600">{{ errors.academic_session_id }}</p>
                         </div>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Level</label>
-                                <select v-model="form.level" class="mt-1" @change="onLevelChange">
+                                <CustomSelect aria-label="School level" v-model="form.level" class="mt-1" @change="onLevelChange">
                                     <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                                </select>
+                                </CustomSelect>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Class Level</label>
-                                <select v-model="form.class_level" class="mt-1">
+                                <CustomSelect aria-label="Class" v-model="form.class_level" class="mt-1">
                                     <option v-for="classLevel in classLevelOptions" :key="classLevel.value" :value="classLevel.value">
                                         {{ classLevel.label }}
                                     </option>
-                                </select>
+                                </CustomSelect>
                                 <p v-if="errors.class_level" class="mt-1 text-xs text-red-600">{{ errors.class_level }}</p>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
-                                <select v-model="form.subject_id" class="mt-1">
+                                <CustomSelect aria-label="Subject" v-model="form.subject_id" class="mt-1">
                                     <option value="" disabled>Select subject</option>
                                     <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-                                </select>
+                                </CustomSelect>
                                 <p v-if="!filteredSubjects.length" class="mt-1 text-xs text-amber-600">No subjects for this level.</p>
                                 <p v-if="errors.subject_id" class="mt-1 text-xs text-red-600">{{ errors.subject_id }}</p>
                             </div>

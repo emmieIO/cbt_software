@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import ConfirmationModal from '@/components/ConfirmationModal.vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
@@ -158,14 +159,19 @@ const confirmDelete = () => {
                 class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-green-900/60 dark:bg-green-950/60"
             >
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-200">Level:</label>
-                <select v-model="filterLevel" class="w-full sm:w-auto sm:min-w-[160px]">
+                <CustomSelect aria-label="Filter by level" v-model="filterLevel" class="w-full sm:w-auto sm:min-w-[160px]">
                     <option value="">All Levels</option>
                     <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                </select>
-                <select v-model="filterClassLevel" class="w-full sm:w-auto sm:min-w-[140px]" :disabled="!filterLevel">
+                </CustomSelect>
+                <CustomSelect
+                    aria-label="Filter by class"
+                    v-model="filterClassLevel"
+                    class="w-full sm:w-auto sm:min-w-[140px]"
+                    :disabled="!filterLevel"
+                >
                     <option value="">All Classes</option>
                     <option v-for="classLevel in classLevelOptions" :key="classLevel.value" :value="classLevel.value">{{ classLevel.label }}</option>
-                </select>
+                </CustomSelect>
                 <span class="text-xs text-gray-400 dark:text-gray-500">
                     {{ filteredSubjects.length }} subject{{ filteredSubjects.length !== 1 ? 's' : '' }}
                 </span>
@@ -178,18 +184,18 @@ const confirmDelete = () => {
                     <form @submit.prevent="save" class="mt-4 space-y-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
-                            <select v-model="formSubjectId" required class="mt-1" @change="syncFormClassLevel">
+                            <CustomSelect aria-label="Subject" v-model="formSubjectId" required class="mt-1" @change="syncFormClassLevel">
                                 <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Class Level</label>
-                            <select v-model="form.class_level" required class="mt-1">
+                            <CustomSelect aria-label="Class" v-model="form.class_level" required class="mt-1">
                                 <option value="" disabled>Select class level</option>
                                 <option v-for="classLevel in formClassLevelOptions" :key="classLevel.value" :value="classLevel.value">
                                     {{ classLevel.label }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Topic Name</label>

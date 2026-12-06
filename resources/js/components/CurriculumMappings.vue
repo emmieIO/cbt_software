@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { confirmStructure, identify } from '@/actions/App/Http/Controllers/CurriculumMappingController';
 import { index as generatorIndex } from '@/actions/App/Http/Controllers/QuestionGenerationController';
 import CurriculumMappingDetails from '@/components/CurriculumMappingDetails.vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 
 type DetailsProps = InstanceType<typeof CurriculumMappingDetails>['$props'];
 type Mapping = DetailsProps['mappings'][number];
@@ -205,29 +206,35 @@ const toggleQuote = (item: { evidence: Passage[] }, chunk: DetailsProps['chunks'
         <form v-if="visible.length" class="mt-5" @submit.prevent="submit" @input="dirty = true">
             <label v-if="roots.length > 1" class="mb-5 block text-sm font-semibold text-gray-700"
                 >Main topic to review
-                <select v-model="selectedRoot" class="mt-2" @change="loadStructure(selectedRoot)">
+                <CustomSelect aria-label="Main curriculum topic" v-model="selectedRoot" class="mt-2" @change="loadStructure(selectedRoot)">
                     <option value="" disabled>Select main topic</option>
                     <option v-for="item in roots" :key="item.id" :value="item.id">{{ item.detected_topic }}</option>
-                </select>
+                </CustomSelect>
             </label>
             <template v-if="selectedRoot">
                 <fieldset :disabled="!canReview || form.processing || !eligible" class="space-y-5">
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="block text-sm font-semibold text-gray-700"
-                            >Subject<select v-model="form.subject_id" required class="mt-2" @change="form.class_level = ''">
+                            >Subject<CustomSelect
+                                aria-label="Subject"
+                                v-model="form.subject_id"
+                                required
+                                class="mt-2"
+                                @change="form.class_level = ''"
+                            >
                                 <option value="" disabled>Select subject</option>
                                 <option v-for="item in subjects" :key="item.id" :value="item.id">
                                     {{ item.name }} ({{ item.level.toUpperCase() }})
                                 </option>
-                            </select></label
+                            </CustomSelect></label
                         >
                         <label class="block text-sm font-semibold text-gray-700"
-                            >Class<select v-model="form.class_level" required class="mt-2">
+                            >Class<CustomSelect aria-label="Class" v-model="form.class_level" required class="mt-2">
                                 <option value="" disabled>Select class</option>
                                 <option v-for="item in classes[subject?.level ?? ''] ?? []" :key="item.value" :value="item.value">
                                     {{ item.label }}
                                 </option>
-                            </select></label
+                            </CustomSelect></label
                         >
                     </div>
                     <label class="block text-sm font-semibold text-gray-700"
@@ -282,10 +289,14 @@ const toggleQuote = (item: { evidence: Passage[] }, chunk: DetailsProps['chunks'
                                             maxlength="255"
                                             :disabled="!item.included"
                                         />
-                                        <select v-model="item.classification" :aria-label="`Subtopic ${index + 1} type`" :disabled="!item.included">
+                                        <CustomSelect
+                                            v-model="item.classification"
+                                            :aria-label="`Subtopic ${index + 1} type`"
+                                            :disabled="!item.included"
+                                        >
                                             <option value="subtopic">Subtopic</option>
                                             <option value="section">Supporting section</option>
-                                        </select>
+                                        </CustomSelect>
                                     </div>
                                     <details class="mt-2 text-xs text-gray-500">
                                         <summary class="cursor-pointer">

@@ -10,6 +10,7 @@ use App\Models\QuestionGenerationRun;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Models\User;
+use App\Services\AiCreditService;
 use App\Services\CurriculumMappingService;
 use App\Services\GeneratedQuestionReviewService;
 use App\Services\GeneratedQuestionValidator;
@@ -19,6 +20,7 @@ use App\Services\QuestionImportService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -28,6 +30,10 @@ beforeEach(function () {
 
 test('five reviewed SS2 factorization drafts import once through the normal question bank', function () {
     [$user, $run, $drafts, $document] = giFixture(5, subtopic: true);
+    $credits = app(AiCreditService::class);
+    $jobId = (string) Str::uuid();
+    $credits->reserve($run, $jobId);
+    $credits->settle($run, $jobId, 5);
     $this->actingAs($user);
     foreach ($drafts as $draft) {
         giApprove($draft);
@@ -45,7 +51,8 @@ test('five reviewed SS2 factorization drafts import once through the normal ques
         $this->get(route('questions.provenance', $question))->assertOk()->assertJsonPath('sources.0.curriculum_snapshot.subtopic', 'Solving by factorization');
     }
     $this->post(route('question-generations.import-drafts', $run), ['draft_ids' => $ids])->assertRedirect();
-    expect(Question::query()->count())->toBe(5)->and($run->refresh()->last_import_summary['already_imported'])->toBe(5);
+    expect(Question::query()->count())->toBe(5)->and($run->refresh()->last_import_summary['already_imported'])->toBe(5)
+        ->and($credits->balance())->toMatchArray(['used' => 5, 'reserved' => 0, 'available' => 4995]);
 });
 
 test('the imported batch link filters the normal question bank and preserves pagination', function () {

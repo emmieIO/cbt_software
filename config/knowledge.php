@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'credits' => [
+        'monthly_limit' => (int) env('AI_MONTHLY_QUESTION_CREDITS', 5000),
+        'renewal_day' => (int) env('AI_CREDITS_RENEWAL_DAY', 1),
+    ],
+
     'curriculum' => [
         'model' => env('CURRICULUM_TOPIC_AI_MODEL', 'deepseek-chat'),
         'batch_characters' => (int) env('CURRICULUM_TOPIC_BATCH_CHARACTERS', 16000),

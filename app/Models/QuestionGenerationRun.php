@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class QuestionGenerationRun extends Model
 {
@@ -65,6 +66,12 @@ class QuestionGenerationRun extends Model
     public function drafts(): HasMany
     {
         return $this->hasMany(GeneratedQuestionDraft::class)->orderBy('sequence');
+    }
+
+    /** @return HasOne<AiCreditUsage, $this> */
+    public function creditUsage(): HasOne
+    {
+        return $this->hasOne(AiCreditUsage::class);
     }
 
     protected function casts(): array

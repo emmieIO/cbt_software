@@ -1,5 +1,7 @@
 <?php
 
+use Symfony\Component\Yaml\Yaml;
+
 test('deployment paths never automatically seed sample question bank content', function () {
     $root = dirname(__DIR__, 2);
     foreach (['deploy.sh', '.github/workflows/deploy.yml'] as $path) {
@@ -32,3 +34,20 @@ test('CI installs the real PDF extractor before running application tests', func
     expect(strpos($workflow, 'sudo apt-get install -y poppler-utils'))
         ->toBeLessThan(strpos($workflow, 'php artisan test --compact'));
 });
+
+test('GitHub workflows use actions with a supported JavaScript runtime', function (string $file) {
+    $workflow = Yaml::parseFile(dirname(__DIR__, 2).'/.github/workflows/'.$file);
+    $minimumMajors = ['actions/checkout' => 5, 'actions/setup-node' => 5, 'actions/cache' => 5];
+
+    foreach ($workflow['jobs'] as $job) {
+        foreach ($job['steps'] ?? [] as $step) {
+            [$action, $version] = array_pad(explode('@', $step['uses'] ?? '', 2), 2, '');
+            if (! isset($minimumMajors[$action])) {
+                continue;
+            }
+
+            expect(preg_match('/^v(\d+)(?:\.|$)/', $version, $matches))->toBe(1);
+            expect((int) $matches[1])->toBeGreaterThanOrEqual($minimumMajors[$action]);
+        }
+    }
+})->with(['deploy.yml', 'tests.yml', 'lint.yml']);

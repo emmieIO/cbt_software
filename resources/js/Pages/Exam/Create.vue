@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, onMounted } from 'vue';
 import { pool as examPool } from '@/actions/App/Http/Controllers/ExamController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentViewer from '@/components/Questions/RichContentViewer.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -733,28 +734,29 @@ onMounted(async () => {
                         </div>
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="col-span-2">
+                        <div class="sm:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Exam Title</label>
-                            <select v-model="form.title" required class="mt-1">
+                            <CustomSelect aria-label="Exam title" v-model="form.title" required class="mt-1">
                                 <option value="" disabled>Select exam title</option>
                                 <option v-for="title in examTitleOptions" :key="title" :value="title">{{ title }}</option>
-                            </select>
+                            </CustomSelect>
                         </div>
-                        <div class="col-span-2">
+                        <div class="sm:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Academic Session</label>
-                            <select v-model="form.academic_session_id" required class="mt-1">
+                            <CustomSelect aria-label="Academic session" v-model="form.academic_session_id" required class="mt-1">
                                 <option value="" disabled>Select academic session</option>
                                 <option v-for="session in academicSessions" :key="session.id" :value="session.id">
                                     {{ session.name }}{{ session.is_active ? ' (Active)' : '' }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="!academicSessions.length" class="mt-1 text-xs text-amber-600">
                                 No active academic session is configured. Ask an administrator to create one.
                             </p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Level</label>
-                            <select
+                            <CustomSelect
+                                aria-label="School level"
                                 v-model="form.level"
                                 class="mt-1"
                                 @change="
@@ -765,11 +767,12 @@ onMounted(async () => {
                                 "
                             >
                                 <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Class Level</label>
-                            <select
+                            <CustomSelect
+                                aria-label="Class"
                                 v-model="form.class_level"
                                 class="mt-1"
                                 @change="
@@ -780,11 +783,12 @@ onMounted(async () => {
                                 <option v-for="classLevel in classLevelOptions" :key="classLevel.value" :value="classLevel.value">
                                     {{ classLevel.label }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
-                            <select
+                            <CustomSelect
+                                aria-label="Subject"
                                 v-model="form.subject_id"
                                 class="mt-1"
                                 @change="
@@ -794,14 +798,14 @@ onMounted(async () => {
                             >
                                 <option value="" disabled>Select subject</option>
                                 <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="!filteredSubjects.length" class="mt-1 text-xs text-amber-600">No subjects for this level.</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Duration (e.g., 45 Minutes)</label>
                             <input v-model="form.duration" type="text" class="mt-1" placeholder="e.g. 45 Minutes" />
                         </div>
-                        <div class="col-span-2">
+                        <div class="sm:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Instructions</label>
                             <textarea v-model="form.instructions" rows="2" class="mt-1"></textarea>
                         </div>
@@ -1026,10 +1030,10 @@ onMounted(async () => {
                             >
                                 Theory ({{ pool.theory.length }})
                             </button>
-                            <select v-model="usageOrder" aria-label="Sort questions by usage" class="ml-auto max-w-full text-xs">
+                            <CustomSelect v-model="usageOrder" aria-label="Sort questions by usage" class="ml-auto w-44 max-w-full" size="sm">
                                 <option value="least">Least used first</option>
                                 <option value="most">Most used first</option>
-                            </select>
+                            </CustomSelect>
                             <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">{{ selectedIds.size }} selected</span>
                         </div>
 

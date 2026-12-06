@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { index, show, store } from '@/actions/App/Http/Controllers/KnowledgeDocumentController';
 import { index as semanticSearch } from '@/actions/App/Http/Controllers/KnowledgeSearchController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 interface KnowledgeDocument {
@@ -121,10 +122,10 @@ const statusClass = (status: string) =>
                         Semantic search
                     </Link>
                     <button v-if="canManage" type="button" class="btn-primary cursor-pointer justify-center" @click="uploadOpen = !uploadOpen">
-                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4" />
-                    </svg>
-                    Upload document
+                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4" />
+                        </svg>
+                        Upload document
                     </button>
                 </div>
             </div>
@@ -143,9 +144,15 @@ const statusClass = (status: string) =>
                         </div>
                         <div>
                             <label for="document-type" class="block text-sm font-semibold text-gray-700 dark:text-gray-200">Document type</label>
-                            <select id="document-type" v-model="upload.document_type" required class="mt-1 cursor-pointer">
+                            <CustomSelect
+                                aria-label="Document type"
+                                id="document-type"
+                                v-model="upload.document_type"
+                                required
+                                class="mt-1 cursor-pointer"
+                            >
                                 <option v-for="type in documentTypes" :key="type" :value="type">{{ titleCase(type) }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="upload.errors.document_type" class="mt-1 text-xs text-red-600">{{ upload.errors.document_type }}</p>
                         </div>
                         <div class="sm:col-span-2">
@@ -196,30 +203,30 @@ const statusClass = (status: string) =>
                 @submit.prevent="applyFilters"
             >
                 <input v-model="filters.search" type="search" placeholder="Search title or filename" aria-label="Search documents" />
-                <select v-model="filters.document_type" class="cursor-pointer" aria-label="Document type">
+                <CustomSelect v-model="filters.document_type" class="cursor-pointer" aria-label="Document type">
                     <option value="">All document types</option>
                     <option v-for="type in documentTypes" :key="type" :value="type">{{ titleCase(type) }}</option>
-                </select>
-                <select v-model="filters.processing_status" class="cursor-pointer" aria-label="Processing status">
+                </CustomSelect>
+                <CustomSelect v-model="filters.processing_status" class="cursor-pointer" aria-label="Processing status">
                     <option value="">All processing states</option>
                     <option value="pending">Pending</option>
                     <option value="processing">Processing</option>
                     <option value="completed">Completed</option>
                     <option value="failed">Failed</option>
-                </select>
-                <select v-model="filters.approval_status" class="cursor-pointer" aria-label="Approval status">
+                </CustomSelect>
+                <CustomSelect v-model="filters.approval_status" class="cursor-pointer" aria-label="Approval status">
                     <option value="">All approval states</option>
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
                     <option value="rejected">Rejected</option>
-                </select>
-                <select v-model="filters.embedding_status" class="cursor-pointer" aria-label="Embedding status">
+                </CustomSelect>
+                <CustomSelect v-model="filters.embedding_status" class="cursor-pointer" aria-label="Embedding status">
                     <option value="">All embedding states</option>
                     <option value="pending">Pending</option>
                     <option value="processing">Processing</option>
                     <option value="completed">Completed</option>
                     <option value="failed">Failed</option>
-                </select>
+                </CustomSelect>
                 <div class="flex gap-2">
                     <button type="submit" class="btn-secondary cursor-pointer">Filter</button>
                     <button

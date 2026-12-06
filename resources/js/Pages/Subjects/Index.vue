@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import ConfirmationModal from '@/components/ConfirmationModal.vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
@@ -101,10 +102,10 @@ const confirmDelete = () => {
                 class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-green-900/60 dark:bg-green-950/60"
             >
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-200">Level:</label>
-                <select v-model="filterLevel" class="w-full sm:w-auto sm:min-w-[160px]">
+                <CustomSelect aria-label="Filter by level" v-model="filterLevel" class="w-full sm:w-auto sm:min-w-[160px]">
                     <option value="">All Levels</option>
                     <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                </select>
+                </CustomSelect>
                 <span class="text-xs text-gray-400 dark:text-gray-500">
                     {{ subjects.data.length }} subject{{ subjects.data.length !== 1 ? 's' : '' }}
                 </span>
@@ -121,9 +122,9 @@ const confirmDelete = () => {
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Level</label>
-                            <select v-model="form.level" class="mt-1">
+                            <CustomSelect aria-label="School level" v-model="form.level" class="mt-1">
                                 <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Description (optional)</label>

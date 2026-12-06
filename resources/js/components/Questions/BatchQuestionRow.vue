@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentEditor from '@/components/Questions/RichContentEditor.vue';
 
 type TopicOption = { id: string; name: string; class_level?: string | null };
@@ -215,32 +216,33 @@ const removeMarkingPoint = (index: number) => {
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Level</label>
-                            <select :value="row.level" class="mt-1" @change="onLevelChange">
+                            <CustomSelect aria-label="School level" :value="row.level" class="mt-1" @change="onLevelChange">
                                 <option v-for="levelOption in levels" :key="levelOption.value" :value="levelOption.value">
                                     {{ levelOption.label }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Class Level</label>
-                            <select :value="row.class_level" class="mt-1" @change="onClassLevelChange">
+                            <CustomSelect aria-label="Class" :value="row.class_level" class="mt-1" @change="onClassLevelChange">
                                 <option v-for="classLevel in classLevelOptions" :key="classLevel.value" :value="classLevel.value">
                                     {{ classLevel.label }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="rowErrors?.class_level" class="mt-1 text-xs text-red-600">{{ rowErrors.class_level }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
-                            <select :value="row.subject_id" class="mt-1" @change="onSubjectChange">
+                            <CustomSelect aria-label="Subject" :value="row.subject_id" class="mt-1" @change="onSubjectChange">
                                 <option value="" disabled>Select subject</option>
                                 <option v-for="subject in filteredSubjects" :key="subject.id" :value="subject.id">{{ subject.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="rowErrors?.subject_id" class="mt-1 text-xs text-red-600">{{ rowErrors.subject_id }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Topic</label>
-                            <select
+                            <CustomSelect
+                                aria-label="Topic"
                                 :key="`${row.level}-${row.class_level}-${row.subject_id}`"
                                 :value="row.topic_id"
                                 class="mt-1"
@@ -248,7 +250,7 @@ const removeMarkingPoint = (index: number) => {
                             >
                                 <option value="" disabled>Select topic</option>
                                 <option v-for="topic in filteredTopics" :key="topic.id" :value="topic.id">{{ topic.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="rowErrors?.topic_id" class="mt-1 text-xs text-red-600">{{ rowErrors.topic_id }}</p>
                         </div>
                     </div>

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\QuestionGenerationRun;
 use App\Models\Subject;
+use App\Services\AiCreditService;
 use App\Services\GeneratedQuestionValidator;
 use App\Services\QuestionDuplicateService;
 use App\Services\QuestionGenerationContextService;
@@ -17,6 +18,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class GenerateQuestionsFromKnowledgeJob implements ShouldBeUnique, ShouldQueue
@@ -65,21 +67,23 @@ class GenerateQuestionsFromKnowledgeJob implements ShouldBeUnique, ShouldQueue
         $run = QuestionGenerationRun::query()->with(['subject', 'topic', 'drafts'])->findOrFail($this->runId);
         $this->queueJobId ??= $this->job?->uuid() ?? (string) Str::uuid();
 
-        $canStart = DB::transaction(function () use ($run): bool {
-            $locked = QuestionGenerationRun::query()->lockForUpdate()->findOrFail($run->id);
-            if ($locked->drafts()->exists() || ($locked->queue_job_id !== null && $locked->queue_job_id !== $this->queueJobId)) {
-                return false;
-            }
-            $this->attemptVersion = $locked->generation_attempt + 1;
-            $locked->update(['queue_job_id' => $this->queueJobId, 'generation_attempt' => $this->attemptVersion, 'status' => QuestionGenerationRun::STATUS_RETRIEVING]);
-
-            return true;
-        });
-        if (! $canStart) {
-            return;
-        }
-
         try {
+            $canStart = DB::transaction(function () use ($run): bool {
+                $locked = QuestionGenerationRun::query()->lockForUpdate()->findOrFail($run->id);
+                if ($locked->drafts()->exists() || ($locked->queue_job_id !== null && $locked->queue_job_id !== $this->queueJobId)) {
+                    return false;
+                }
+                $this->attemptVersion = $locked->generation_attempt;
+                app(AiCreditService::class)->reserve($locked, $this->queueJobId);
+                $this->attemptVersion = $locked->generation_attempt + 1;
+                $locked->update(['queue_job_id' => $this->queueJobId, 'generation_attempt' => $this->attemptVersion, 'status' => QuestionGenerationRun::STATUS_RETRIEVING]);
+
+                return true;
+            });
+            if (! $canStart) {
+                return;
+            }
+
             if (! QuestionGenerationRun::query()->whereKey($run->id)->where('queue_job_id', $this->queueJobId)->where('generation_attempt', $this->attemptVersion)->update([
                 'status' => QuestionGenerationRun::STATUS_RETRIEVING,
                 'started_at' => $run->started_at ?? now(),
@@ -136,6 +140,7 @@ class GenerateQuestionsFromKnowledgeJob implements ShouldBeUnique, ShouldQueue
                         ? QuestionGenerationRun::STATUS_PARTIAL : QuestionGenerationRun::STATUS_FAILED;
                 }
 
+                app(AiCreditService::class)->settle($locked, $this->queueJobId, $run->drafts()->where('is_valid', true)->count());
                 $run->update([
                     'status' => $status,
                     'validation_errors' => $result['errors'] ?: null,
@@ -147,11 +152,20 @@ class GenerateQuestionsFromKnowledgeJob implements ShouldBeUnique, ShouldQueue
                 ]);
             });
         } catch (Throwable $exception) {
-            QuestionGenerationRun::query()->whereKey($run->id)->where('queue_job_id', $this->queueJobId)->where('generation_attempt', $this->attemptVersion)->whereDoesntHave('drafts')->update([
-                'status' => QuestionGenerationRun::STATUS_FAILED,
-                'error' => $this->safeError($exception),
-                'completed_at' => now(),
-            ]);
+            DB::transaction(function () use ($run, $exception): void {
+                $locked = QuestionGenerationRun::query()->whereKey($run->id)
+                    ->where(fn ($query) => $query->where('queue_job_id', $this->queueJobId)->orWhereNull('queue_job_id'))
+                    ->where('generation_attempt', $this->attemptVersion)->whereDoesntHave('drafts')->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+                app(AiCreditService::class)->release($locked->id, $this->queueJobId);
+                $locked->update([
+                    'status' => QuestionGenerationRun::STATUS_FAILED,
+                    'error' => $this->safeError($exception),
+                    'completed_at' => now(),
+                ]);
+            });
 
             throw $exception;
         }
@@ -163,17 +177,31 @@ class GenerateQuestionsFromKnowledgeJob implements ShouldBeUnique, ShouldQueue
         if ($jobId === null) {
             return;
         }
-        QuestionGenerationRun::query()->whereKey($this->runId)->where('queue_job_id', $jobId)
-            ->whereIn('status', [QuestionGenerationRun::STATUS_PENDING, QuestionGenerationRun::STATUS_RETRIEVING, QuestionGenerationRun::STATUS_GENERATING, QuestionGenerationRun::STATUS_FAILED])
-            ->whereDoesntHave('drafts')->update([
+        DB::transaction(function () use ($jobId, $exception): void {
+            $run = QuestionGenerationRun::query()->whereKey($this->runId)->where('queue_job_id', $jobId)
+                ->whereIn('status', [QuestionGenerationRun::STATUS_PENDING, QuestionGenerationRun::STATUS_RETRIEVING, QuestionGenerationRun::STATUS_GENERATING, QuestionGenerationRun::STATUS_FAILED])
+                ->whereDoesntHave('drafts')->lockForUpdate()->first();
+            if (! $run) {
+                if (! QuestionGenerationRun::query()->whereKey($this->runId)->exists()) {
+                    app(AiCreditService::class)->release($this->runId, $jobId);
+                }
+
+                return;
+            }
+            app(AiCreditService::class)->release($run->id, $jobId);
+            $run->update([
                 'status' => QuestionGenerationRun::STATUS_FAILED,
                 'error' => $exception ? $this->safeError($exception) : 'Question generation failed after several attempts.',
                 'completed_at' => now(),
             ]);
+        });
     }
 
     private function safeError(Throwable $exception): string
     {
+        if ($exception instanceof ValidationException) {
+            return (string) (collect($exception->errors())->flatten()->first() ?? 'AI question credits are unavailable.');
+        }
         if ($exception instanceof TimeoutExceededException) {
             return 'Question generation exceeded its time limit. Please retry, or request fewer questions.';
         }

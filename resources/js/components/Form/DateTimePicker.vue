@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 
 const props = withDefaults(
     defineProps<{
@@ -192,9 +193,13 @@ watch(
     },
 );
 
-onClickOutside(container, () => {
-    isOpen.value = false;
-});
+onClickOutside(
+    container,
+    () => {
+        isOpen.value = false;
+    },
+    { ignore: ['[data-custom-select-menu]'] },
+);
 
 const sizeClasses = {
     sm: 'py-2 px-3 text-xs',
@@ -320,21 +325,13 @@ const labelSizeClasses = {
                 <div class="flex flex-col items-center pt-3">
                     <span class="mb-2 text-[9px] font-bold tracking-widest text-gray-400 uppercase">Select Time (24h)</span>
                     <div class="flex items-center gap-2">
-                        <select
-                            v-model="hours"
-                            @change="updateTime"
-                            class="rounded-md border-gray-200 px-1.5 py-1 text-xs focus:border-primary focus:ring-primary"
-                        >
+                        <CustomSelect aria-label="Hour" v-model="hours" @change="updateTime" class="w-20" size="sm" :searchable="false">
                             <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ String(h - 1).padStart(2, '0') }}</option>
-                        </select>
+                        </CustomSelect>
                         <span class="font-bold text-gray-300">:</span>
-                        <select
-                            v-model="minutes"
-                            @change="updateTime"
-                            class="rounded-md border-gray-200 px-1.5 py-1 text-xs focus:border-primary focus:ring-primary"
-                        >
+                        <CustomSelect aria-label="Minute" v-model="minutes" @change="updateTime" class="w-20" size="sm" :searchable="false">
                             <option v-for="m in 60" :key="m - 1" :value="m - 1">{{ String(m - 1).padStart(2, '0') }}</option>
-                        </select>
+                        </CustomSelect>
                         <button
                             @click="isOpen = false"
                             type="button"

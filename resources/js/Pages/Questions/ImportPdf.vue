@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentViewer from '@/components/Questions/RichContentViewer.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -257,12 +258,12 @@ const closePreviewDialog = () => {
                                 <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300"
                                     >Fallback level for rows without level</label
                                 >
-                                <select v-model="fallbackLevel" class="mt-1">
+                                <CustomSelect aria-label="School level" v-model="fallbackLevel" class="mt-1">
                                     <option value="lp">Lower Primary</option>
                                     <option value="hp">Higher Primary</option>
                                     <option value="js">Junior Secondary</option>
                                     <option value="ss">Senior Secondary</option>
-                                </select>
+                                </CustomSelect>
                             </div>
                             <button
                                 v-if="hasPreview"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentEditor from '@/components/Questions/RichContentEditor.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -233,34 +234,34 @@ const submit = () => {
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Level</label>
-                            <select v-model="form.level" class="mt-1" @change="onLevelChange">
+                            <CustomSelect aria-label="School level" v-model="form.level" class="mt-1" @change="onLevelChange">
                                 <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                            </select>
+                            </CustomSelect>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Class Level</label>
-                            <select v-model="form.class_level" class="mt-1" @change="onClassLevelChange">
+                            <CustomSelect aria-label="Class" v-model="form.class_level" class="mt-1" @change="onClassLevelChange">
                                 <option v-for="classLevel in classLevelOptions" :key="classLevel.value" :value="classLevel.value">
                                     {{ classLevel.label }}
                                 </option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="form.errors.class_level" class="mt-1 text-xs text-red-600">{{ form.errors.class_level }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
-                            <select v-model="form.subject_id" class="mt-1" @change="onSubjectChange">
+                            <CustomSelect aria-label="Subject" v-model="form.subject_id" class="mt-1" @change="onSubjectChange">
                                 <option value="" disabled>Select subject</option>
                                 <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="!filteredSubjects.length" class="mt-1 text-xs text-amber-600">No subjects for this level.</p>
                             <p v-if="form.errors.subject_id" class="mt-1 text-xs text-red-600">{{ form.errors.subject_id }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Topic</label>
-                            <select v-model="form.topic_id" required class="mt-1">
+                            <CustomSelect aria-label="Topic" v-model="form.topic_id" required class="mt-1">
                                 <option value="" disabled>Select topic</option>
                                 <option v-for="t in filteredTopics" :key="t.id" :value="t.id">{{ t.name }}</option>
-                            </select>
+                            </CustomSelect>
                             <p v-if="form.errors.topic_id" class="mt-1 text-xs text-red-600">{{ form.errors.topic_id }}</p>
                         </div>
                     </div>

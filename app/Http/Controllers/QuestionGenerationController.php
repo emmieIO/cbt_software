@@ -9,6 +9,7 @@ use App\Models\QuestionGenerationRun;
 use App\Models\Subject;
 use App\Models\Subtopic;
 use App\Models\Topic;
+use App\Services\AiCreditService;
 use App\Services\CurriculumMappingService;
 use App\Services\GeneratedQuestionReviewService;
 use App\Services\QuestionDuplicateService;
@@ -17,6 +18,7 @@ use App\Support\AcademicLevels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,31 +28,34 @@ class QuestionGenerationController extends Controller
     {
         abort_unless($request->user()?->canGenerateQuestions(), 403);
 
-        $coverage = $mappingService->coverage();
-        $coveredIds = $coverage->pluck('topic_id')->unique()->all();
-        $subjects = Subject::query()
-            ->whereHas('topics', fn ($query) => $query->whereIn('id', $coveredIds))
-            ->with(['topics' => fn ($query) => $query->whereIn('id', $coveredIds)->orderBy('name'), 'topics.subtopics'])
-            ->orderBy('level')
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Subject $subject): array => [
-                'id' => $subject->id,
-                'name' => $subject->name,
-                'level' => $subject->level,
-                'topics' => $subject->topics->map(fn (Topic $topic): array => [
-                    'id' => $topic->id,
-                    'name' => $topic->name,
-                    'class_level' => $topic->class_level,
-                    'document_count' => $coverage->where('topic_id', $topic->id)->pluck('knowledge_document_id')->unique()->count(),
-                    'subtopics' => $topic->subtopics->filter(fn (Subtopic $subtopic): bool => $coverage->where('subtopic_id', $subtopic->id)->isNotEmpty())->map(fn (Subtopic $subtopic): array => [
-                        'id' => $subtopic->id, 'name' => $subtopic->name,
-                        'document_count' => $coverage->where('subtopic_id', $subtopic->id)->pluck('knowledge_document_id')->unique()->count(),
-                    ])->values(),
-                ])->values(),
-            ]);
+        $subjects = function () use ($mappingService): Collection {
+            $coverage = $mappingService->coverage();
+            $coveredIds = $coverage->pluck('topic_id')->unique()->all();
 
-        $runs = QuestionGenerationRun::query()
+            return Subject::query()
+                ->whereHas('topics', fn ($query) => $query->whereIn('id', $coveredIds))
+                ->with(['topics' => fn ($query) => $query->whereIn('id', $coveredIds)->orderBy('name'), 'topics.subtopics'])
+                ->orderBy('level')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Subject $subject): array => [
+                    'id' => $subject->id,
+                    'name' => $subject->name,
+                    'level' => $subject->level,
+                    'topics' => $subject->topics->map(fn (Topic $topic): array => [
+                        'id' => $topic->id,
+                        'name' => $topic->name,
+                        'class_level' => $topic->class_level,
+                        'document_count' => $coverage->where('topic_id', $topic->id)->pluck('knowledge_document_id')->unique()->count(),
+                        'subtopics' => $topic->subtopics->filter(fn (Subtopic $subtopic): bool => $coverage->where('subtopic_id', $subtopic->id)->isNotEmpty())->map(fn (Subtopic $subtopic): array => [
+                            'id' => $subtopic->id, 'name' => $subtopic->name,
+                            'document_count' => $coverage->where('subtopic_id', $subtopic->id)->pluck('knowledge_document_id')->unique()->count(),
+                        ])->values(),
+                    ])->values(),
+                ]);
+        };
+
+        $runs = fn () => QuestionGenerationRun::query()
             ->where('requested_by', $request->user()->id)
             ->with(['subject:id,name', 'topic:id,name'])
             ->withCount(['drafts', 'drafts as valid_drafts_count' => fn ($query) => $query->where('is_valid', true)])
@@ -64,6 +69,7 @@ class QuestionGenerationController extends Controller
             'levels' => AcademicLevels::levelOptions(),
             'classLevels' => AcademicLevels::classOptions(),
             'maxQuestions' => (int) config('knowledge.generation.max_questions', 30),
+            'aiCredits' => fn (): array => app(AiCreditService::class)->balance(),
         ]);
     }
 
@@ -101,7 +107,7 @@ class QuestionGenerationController extends Controller
     public function store(StoreQuestionGenerationRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $run = QuestionGenerationRun::query()->create([
+        $result = app(QuestionGenerationService::class)->createAndQueue([
             'requested_by' => $request->user()->id,
             'subject_id' => $data['subject_id'],
             'topic_id' => $data['topic_id'],
@@ -118,7 +124,8 @@ class QuestionGenerationController extends Controller
             'status' => QuestionGenerationRun::STATUS_PENDING,
         ]);
 
-        if (! app(QuestionGenerationService::class)->queue($run)) {
+        $run = $result['run'];
+        if (! $result['queued']) {
             return to_route('question-generations.show', $run)->with('error', 'Question generation could not be queued. Please retry when the queue service is available.');
         }
 
@@ -129,18 +136,22 @@ class QuestionGenerationController extends Controller
     public function show(Request $request, QuestionGenerationRun $questionGenerationRun, GeneratedQuestionReviewService $service): Response
     {
         $this->authorizeOwner($request, $questionGenerationRun);
-        $questionGenerationRun->load(['subject:id,name', 'topic:id,name', 'drafts.editor:id,name', 'drafts.reviewer:id,name', 'drafts.importer:id,name']);
-        $history = app(QuestionDuplicateService::class)->history($questionGenerationRun);
-        foreach ($questionGenerationRun->drafts as $draft) {
-            $draft->setRelation('run', $questionGenerationRun);
-            $draft->setAttribute('duplicate_warnings', $service->duplicateWarnings($draft, $history));
-            $draft->unsetRelation('run');
-        }
 
         return Inertia::render('QuestionGeneration/Show', [
-            'run' => $questionGenerationRun,
+            'run' => function () use ($questionGenerationRun, $service): QuestionGenerationRun {
+                $questionGenerationRun->load(['subject:id,name', 'topic:id,name', 'drafts.editor:id,name', 'drafts.reviewer:id,name', 'drafts.importer:id,name', 'creditUsage']);
+                $history = app(QuestionDuplicateService::class)->history($questionGenerationRun);
+                foreach ($questionGenerationRun->drafts as $draft) {
+                    $draft->setRelation('run', $questionGenerationRun);
+                    $draft->setAttribute('duplicate_warnings', $service->duplicateWarnings($draft, $history));
+                    $draft->unsetRelation('run');
+                }
+
+                return $questionGenerationRun;
+            },
             'canImport' => $request->user()?->canCreateQuestions(),
             'canEditBank' => $request->user()?->canEditQuestions(),
+            'aiCredits' => fn (): array => app(AiCreditService::class)->balance(),
         ]);
     }
 

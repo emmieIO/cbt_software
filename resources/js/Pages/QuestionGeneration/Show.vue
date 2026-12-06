@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePoll, useRemember } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePoll, useRemember } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { update, review } from '@/actions/App/Http/Controllers/GeneratedQuestionDraftController';
 import { index as bankIndex } from '@/actions/App/Http/Controllers/QuestionController';
 import { index, retry, importDrafts } from '@/actions/App/Http/Controllers/QuestionGenerationController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentEditor from '@/components/Questions/RichContentEditor.vue';
 import RichContentViewer from '@/components/Questions/RichContentViewer.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -44,6 +45,11 @@ interface Draft {
     edited_at: string | null;
 }
 interface Run {
+    credit_usage: {
+        status: 'reserved' | 'settled' | 'released';
+        requested_credits: number;
+        charged_credits: number;
+    } | null;
     class_level: string;
     import_status: string;
     last_import_summary: {
@@ -69,11 +75,29 @@ interface Run {
     subtopic_name?: string | null;
     drafts: Draft[];
 }
-const props = defineProps<{ run: Run; canImport: boolean; canEditBank: boolean }>();
+interface AiCredits {
+    limit: number;
+    used: number;
+    reserved: number;
+    available: number;
+    resets_at: string;
+    timezone: string;
+}
+const props = defineProps<{ run: Run; canImport: boolean; canEditBank: boolean; aiCredits: AiCredits }>();
+const canRetry = computed(() => props.run.status === 'failed' && !props.run.drafts.length);
+const retryCreditShortage = computed(() => Math.max(0, props.run.requested_count - props.aiCredits.available));
+const creditUsageSummary = computed(() => {
+    const usage = props.run.credit_usage;
+    if (!usage) return null;
+    const count = usage.status === 'reserved' ? usage.requested_credits : usage.charged_credits;
+    const action = usage.status === 'reserved' ? 'reserved' : 'charged';
+    return `${count.toLocaleString('en-NG')} credit${count === 1 ? '' : 's'} ${action}${usage.status === 'released' ? ' · Reservation released' : ''}`;
+});
 const selectedImports = ref(useRemember<string[]>([], `draft-import-${props.run.id}`));
 const answerVerified = ref(false);
 const reviewForm = useForm({ action: 'approve', revision: 0, answers_verified: false });
 const importForm = useForm({ draft_ids: [] as string[] });
+const retryForm = useForm({});
 const approved = computed(() => props.run.drafts.filter((draft) => draft.review_status === 'approved'));
 const reviewDraft = (draft: Draft, action: 'approve' | 'reject') => {
     Object.assign(reviewForm, { action, revision: draft.revision, answers_verified: answerVerified.value });
@@ -121,6 +145,7 @@ const plainText = (content: string) =>
         .replace(/\s+/g, ' ')
         .trim();
 const terminal = computed(() => ['completed', 'partial', 'failed'].includes(props.run.status));
+usePoll(30000, { only: ['aiCredits'] });
 const { start, stop } = usePoll(2000, { only: ['run'] }, { autoStart: false });
 watch(terminal, (done) => (done ? stop() : start()), { immediate: true });
 
@@ -162,7 +187,10 @@ const save = (draft: Draft) =>
                 editing.value = null;
             },
         });
-const retryRun = () => router.post(retry.url(props.run.id), {}, { preserveScroll: true });
+const retryRun = () => {
+    if (!canRetry.value || retryForm.processing || retryCreditShortage.value > 0) return;
+    retryForm.post(retry.url(props.run.id), { preserveScroll: true });
+};
 const setCorrect = (index: number) =>
     form.options.forEach((option, optionIndex) => {
         option.is_correct = optionIndex === index;
@@ -193,9 +221,12 @@ const pageRange = (source: Source) =>
                             {{ className }} · {{ run.requested_count }} questions · {{ titleCase(run.difficulty) }} difficulty
                         </p>
                     </div>
-                    <span class="inline-flex self-start rounded-md bg-white px-3 py-1.5 text-xs font-bold text-gray-700 ring-1 ring-gray-200">{{
-                        titleCase(run.status)
-                    }}</span>
+                    <div class="flex flex-col items-start gap-2 sm:items-end">
+                        <span class="inline-flex rounded-md bg-white px-3 py-1.5 text-xs font-bold text-gray-700 ring-1 ring-gray-200">{{
+                            titleCase(run.status)
+                        }}</span>
+                        <p v-if="creditUsageSummary" class="text-xs font-medium text-gray-500" role="status">{{ creditUsageSummary }}</p>
+                    </div>
                 </div>
             </header>
 
@@ -206,14 +237,22 @@ const pageRange = (source: Source) =>
             <div v-if="run.error" class="border-l-4 border-red-500 bg-red-50 px-4 py-4 text-sm text-red-800">
                 <p class="font-semibold">Generation could not be completed</p>
                 <p class="mt-1">{{ run.error }}</p>
-                <button
-                    v-if="run.status === 'failed' && !run.drafts.length"
-                    type="button"
-                    class="mt-3 cursor-pointer font-bold underline"
-                    @click="retryRun"
-                >
-                    Retry generation
-                </button>
+                <template v-if="canRetry">
+                    <button
+                        type="button"
+                        class="mt-3 cursor-pointer font-bold underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
+                        :disabled="retryForm.processing || retryCreditShortage > 0"
+                        :aria-describedby="retryCreditShortage > 0 ? 'retry-credit-shortage' : undefined"
+                        @click="retryRun"
+                    >
+                        {{ retryForm.processing ? 'Queuing...' : 'Retry generation' }}
+                    </button>
+                    <p v-if="retryCreditShortage > 0" id="retry-credit-shortage" class="mt-2 text-xs font-semibold" role="status">
+                        Insufficient credits: {{ aiCredits.available.toLocaleString('en-NG') }} available;
+                        {{ run.requested_count.toLocaleString('en-NG') }} required to retry.
+                    </p>
+                    <p v-for="(error, key) in retryForm.errors" :key="key" class="mt-2 text-sm">{{ error }}</p>
+                </template>
             </div>
 
             <section v-if="run.last_import_summary" aria-label="Import summary" class="border-y border-gray-200 py-4">
@@ -366,17 +405,17 @@ const pageRange = (source: Source) =>
                             </p>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <label class="text-sm font-semibold text-gray-700"
-                                    >Type<select v-model="form.type" class="mt-2 w-full">
+                                    >Type<CustomSelect aria-label="Question type" v-model="form.type" class="mt-2 w-full">
                                         <option value="multiple_choice">Multiple choice</option>
                                         <option value="short_answer">Short answer</option>
                                         <option value="theory">Theory</option>
-                                    </select></label
+                                    </CustomSelect></label
                                 ><label class="text-sm font-semibold text-gray-700"
-                                    >Difficulty<select v-model="form.difficulty" class="mt-2 w-full">
+                                    >Difficulty<CustomSelect aria-label="Difficulty" v-model="form.difficulty" class="mt-2 w-full">
                                         <option value="easy">Easy</option>
                                         <option value="medium">Medium</option>
                                         <option value="hard">Hard</option>
-                                    </select></label
+                                    </CustomSelect></label
                                 >
                             </div>
                             <div>

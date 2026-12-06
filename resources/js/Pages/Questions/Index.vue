@@ -4,6 +4,7 @@ import { debounce } from 'lodash';
 import { ref, computed, watch } from 'vue';
 import { index as questionIndex, retire, restore } from '@/actions/App/Http/Controllers/QuestionController';
 import ConfirmationModal from '@/components/ConfirmationModal.vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import RichContentViewer from '@/components/Questions/RichContentViewer.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -245,25 +246,25 @@ const addedTimestamp = (value: string) => addedTimestampFormatter.format(new Dat
                         </svg>
                         <input v-model="search" type="text" placeholder="Search questions..." class="w-full pl-9" />
                     </div>
-                    <select v-model="level" class="w-full sm:w-auto sm:min-w-[140px]">
+                    <CustomSelect aria-label="School level" v-model="level" class="w-full sm:w-auto sm:min-w-[140px]">
                         <option value="">All Levels</option>
                         <option v-for="l in levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                    </select>
-                    <select v-model="classLevel" class="w-full sm:w-auto sm:min-w-[140px]" :disabled="!level">
+                    </CustomSelect>
+                    <CustomSelect aria-label="Class" v-model="classLevel" class="w-full sm:w-auto sm:min-w-[140px]" :disabled="!level">
                         <option value="">All Classes</option>
                         <option v-for="classOption in classLevelOptions" :key="classOption.value" :value="classOption.value">
                             {{ classOption.label }}
                         </option>
-                    </select>
-                    <select v-model="subjectId" class="w-full sm:w-auto sm:min-w-[160px]">
+                    </CustomSelect>
+                    <CustomSelect aria-label="Subject" v-model="subjectId" class="w-full sm:w-auto sm:min-w-[160px]">
                         <option value="">All Subjects</option>
                         <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-                    </select>
-                    <select v-model="status" aria-label="Question status" class="w-full sm:w-auto sm:min-w-[140px]">
+                    </CustomSelect>
+                    <CustomSelect v-model="status" aria-label="Question status" class="w-full sm:w-auto sm:min-w-[140px]">
                         <option value="active">Active questions</option>
                         <option value="retired">Retired questions</option>
                         <option value="all">All statuses</option>
-                    </select>
+                    </CustomSelect>
                 </div>
             </div>
 

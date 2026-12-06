@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePoll } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { show, store, sources as sourcePreview } from '@/actions/App/Http/Controllers/QuestionGenerationController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 interface Topic {
@@ -27,6 +28,14 @@ interface Run {
     subject: { name: string };
     topic: { name: string };
 }
+interface AiCredits {
+    limit: number;
+    used: number;
+    reserved: number;
+    available: number;
+    resets_at: string;
+    timezone: string;
+}
 
 const props = defineProps<{
     subjects: Subject[];
@@ -34,8 +43,14 @@ const props = defineProps<{
     classLevels: Record<string, Array<{ value: string; label: string }>>;
     maxQuestions: number;
     runs: { data: Run[]; prev_page_url: string | null; next_page_url: string | null };
+    aiCredits: AiCredits;
 }>();
 
+usePoll(30000, { only: ['aiCredits'] });
+const creditResetDate = computed(() =>
+    new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: props.aiCredits.timezone }).format(new Date(props.aiCredits.resets_at)),
+);
+const creditCount = (value: number) => value.toLocaleString('en-NG');
 const form = useForm({
     level: '',
     class_level: '',
@@ -48,6 +63,7 @@ const form = useForm({
     additional_instructions: '',
 });
 
+const creditShortage = computed(() => Math.max(0, form.quantity - props.aiCredits.available));
 const subjects = computed(() => props.subjects);
 const subject = computed(() => subjects.value.find((item) => item.id === form.subject_id));
 const topics = computed(() => (subject.value?.topics ?? []).filter((topic) => topic.class_level === form.class_level));
@@ -114,7 +130,13 @@ watch(
 const resetTopic = () => {
     form.topic_id = '';
 };
-const submit = () => form.post(store.url());
+const canSubmit = computed(
+    () => !form.processing && validTotal.value && creditShortage.value === 0 && !loadingSources.value && curriculumSources.value.length > 0,
+);
+const submit = () => {
+    if (!canSubmit.value) return;
+    form.post(store.url());
+};
 const titleCase = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 const dateTime = (value: string) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const statusClass = (status: string) =>
@@ -143,6 +165,34 @@ const statusClass = (status: string) =>
                 >
             </header>
 
+            <section
+                aria-label="School monthly AI question credits"
+                class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-y border-gray-200 py-4"
+            >
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900">School AI question credits</h2>
+                    <p class="mt-1 text-xs text-gray-500">
+                        Resets <time :datetime="aiCredits.resets_at">{{ creditResetDate }}</time> ({{ aiCredits.timezone }})
+                    </p>
+                </div>
+                <dl class="flex flex-wrap gap-x-8 gap-y-3">
+                    <div>
+                        <dt class="text-xs text-gray-500">Available / monthly limit</dt>
+                        <dd class="mt-1 text-base font-semibold text-primary tabular-nums">
+                            {{ creditCount(aiCredits.available) }} <span class="font-normal text-gray-400">/ {{ creditCount(aiCredits.limit) }}</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Used</dt>
+                        <dd class="mt-1 text-base font-semibold text-gray-900 tabular-nums">{{ creditCount(aiCredits.used) }}</dd>
+                    </div>
+                    <div v-if="aiCredits.reserved > 0">
+                        <dt class="text-xs text-gray-500">Reserved</dt>
+                        <dd class="mt-1 text-base font-semibold text-gray-900 tabular-nums">{{ creditCount(aiCredits.reserved) }}</dd>
+                    </div>
+                </dl>
+            </section>
+
             <nav class="flex gap-7 border-b border-gray-200" aria-label="Generator views">
                 <button
                     v-for="tab in [
@@ -169,24 +219,31 @@ const statusClass = (status: string) =>
                         <div class="grid gap-x-5 gap-y-5 sm:grid-cols-2">
                             <label class="block text-sm font-semibold text-gray-700"
                                 >Subject
-                                <select v-model="form.subject_id" required class="mt-2 w-full" @change="resetCurriculum">
+                                <CustomSelect aria-label="Subject" v-model="form.subject_id" required class="mt-2 w-full" @change="resetCurriculum">
                                     <option value="" disabled>Select subject</option>
                                     <option v-for="item in subjects" :key="item.id" :value="item.id">
                                         {{ item.name }} · {{ levels.find((level) => level.value === item.level)?.label }}
                                     </option>
-                                </select>
+                                </CustomSelect>
                             </label>
                             <label class="block text-sm font-semibold text-gray-700"
                                 >Class
-                                <select v-model="form.class_level" :disabled="!form.subject_id" class="mt-2 w-full" @change="resetTopic">
+                                <CustomSelect
+                                    aria-label="Class"
+                                    v-model="form.class_level"
+                                    :disabled="!form.subject_id"
+                                    class="mt-2 w-full"
+                                    @change="resetTopic"
+                                >
                                     <option value="" disabled>Select class</option>
                                     <option v-for="item in availableClasses" :key="item.value" :value="item.value">{{ item.label }}</option>
-                                </select>
+                                </CustomSelect>
                             </label>
                             <label class="block text-sm font-semibold text-gray-700 sm:col-span-2"
                                 >Curriculum topic
                                 <span v-if="form.subject_id" class="ml-2 text-xs font-medium text-gray-400">{{ topics.length }} available</span>
-                                <select
+                                <CustomSelect
+                                    aria-label="Topic"
                                     v-model="form.topic_id"
                                     required
                                     :disabled="!form.subject_id"
@@ -196,7 +253,7 @@ const statusClass = (status: string) =>
                                     <option v-for="item in topics" :key="item.id" :value="item.id">
                                         {{ item.name }} · {{ item.document_count }} document{{ item.document_count === 1 ? '' : 's' }}
                                     </option>
-                                </select>
+                                </CustomSelect>
                             </label>
                         </div>
                         <p v-if="!subjects.length" class="mt-4 border-l-2 border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -205,12 +262,12 @@ const statusClass = (status: string) =>
                         </p>
                         <label v-if="form.topic_id" class="mt-5 block text-sm font-semibold text-gray-700"
                             >Subtopic
-                            <select v-model="form.subtopic_id" class="mt-2">
+                            <CustomSelect aria-label="Subtopic" v-model="form.subtopic_id" class="mt-2">
                                 <option value="">Entire topic</option>
                                 <option v-for="item in selectedTopic?.subtopics ?? []" :key="item.id" :value="item.id">
                                     {{ item.name }} · {{ item.document_count }} sources
                                 </option>
-                            </select>
+                            </CustomSelect>
                         </label>
                         <div v-if="form.topic_id" class="mt-5 border-t border-gray-200 pt-5">
                             <h3 class="text-sm font-bold text-gray-800">
@@ -335,11 +392,20 @@ const statusClass = (status: string) =>
                         <p v-for="(error, key) in form.errors" :key="key">{{ error }}</p>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-4 border-t border-gray-200 py-5">
-                        <span class="text-xs font-medium text-gray-500">Up to {{ maxQuestions }} questions per request</span>
+                        <div class="min-w-0 space-y-1 text-xs">
+                            <p class="font-medium text-gray-500">Up to {{ maxQuestions }} questions per request</p>
+                            <p v-if="creditShortage > 0" id="credit-shortage" class="font-semibold text-amber-700" role="status">
+                                {{ creditCount(creditShortage) }} more AI question credit{{ creditShortage === 1 ? '' : 's' }} needed ({{
+                                    creditCount(aiCredits.available)
+                                }}
+                                available).
+                            </p>
+                        </div>
                         <button
                             type="submit"
-                            class="inline-flex h-11 items-center justify-center gap-3 rounded-md bg-primary px-5 text-sm font-bold text-white shadow-sm hover:bg-primary/90"
-                            :disabled="form.processing || !validTotal || loadingSources || !curriculumSources.length"
+                            class="inline-flex h-11 items-center justify-center gap-3 rounded-md bg-primary px-5 text-sm font-bold text-white shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="!canSubmit"
+                            :aria-describedby="creditShortage > 0 ? 'credit-shortage' : undefined"
                         >
                             {{ form.processing ? 'Queuing...' : 'Generate drafts' }}
                         </button>
@@ -474,6 +540,7 @@ const statusClass = (status: string) =>
 }
 .generation-workspace input,
 .generation-workspace select,
+.generation-workspace :deep([data-custom-select-trigger]),
 .generation-workspace textarea {
     box-shadow: none;
     border-radius: 6px;

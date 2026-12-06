@@ -4,6 +4,24 @@ use App\Models\AcademicSession;
 use App\Models\Exam;
 use App\Models\User;
 
+it('avoids names already inserted outside the factory when creating academic sessions', function () {
+    fake()->seed(481);
+    $year = fake()->numberBetween(2000, 2090);
+    AcademicSession::query()->firstOrCreate(['name' => "{$year}/".($year + 1)], [
+        'starts_at' => "{$year}-09-01", 'ends_at' => ($year + 1).'-08-31', 'is_active' => false,
+    ]);
+    fake()->unique(true);
+    fake()->seed(481);
+    try {
+        $session = AcademicSession::factory()->create();
+        expect($session->name)->not->toBe("{$year}/".($year + 1));
+        $this->assertModelExists($session);
+    } finally {
+        fake()->unique(true);
+        fake()->seed();
+    }
+});
+
 it('allows admins to manage academic sessions and keeps only one active', function () {
     $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
     $existing = AcademicSession::factory()->active()->create();

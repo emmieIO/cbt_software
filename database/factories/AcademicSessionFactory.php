@@ -12,10 +12,13 @@ class AcademicSessionFactory extends Factory
 {
     public function definition(): array
     {
-        $startYear = fake()->unique()->numberBetween(2000, 2090);
+        do {
+            $startYear = fake()->unique()->numberBetween(2000, 2090);
+            $name = "{$startYear}/".($startYear + 1);
+        } while (AcademicSession::query()->where('name', $name)->exists());
 
         return [
-            'name' => "{$startYear}/".($startYear + 1),
+            'name' => $name,
             'starts_at' => "{$startYear}-09-01",
             'ends_at' => ($startYear + 1).'-08-31',
             'is_active' => false,

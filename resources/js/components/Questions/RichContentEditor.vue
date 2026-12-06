@@ -12,6 +12,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import katex from 'katex';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 
 type Panel = 'formula' | 'link' | null;
 type FormulaMode = 'inline' | 'block';
@@ -246,16 +247,19 @@ onBeforeUnmount(() => {
     <div class="rich-content-editor" :class="{ 'rich-content-editor-compact': compact }">
         <div class="rich-content-toolbar">
             <div v-if="!compact" class="rich-content-toolbar-group">
-                <select
+                <CustomSelect
+                    aria-label="Text style"
                     :value="currentBlock"
-                    class="rich-content-select"
+                    class="w-36"
+                    size="sm"
+                    :searchable="false"
                     title="Text style"
                     @change="setBlock(($event.target as HTMLSelectElement).value)"
                 >
                     <option value="paragraph">Paragraph</option>
                     <option value="h3">Heading</option>
                     <option value="h4">Subheading</option>
-                </select>
+                </CustomSelect>
             </div>
 
             <div class="rich-content-toolbar-group">

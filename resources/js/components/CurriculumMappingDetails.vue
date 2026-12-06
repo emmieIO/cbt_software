@@ -3,6 +3,7 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { identify, store, update } from '@/actions/App/Http/Controllers/CurriculumMappingController';
 import { index as subjectsIndex } from '@/actions/App/Http/Controllers/SubjectController';
+import CustomSelect from '@/components/Form/CustomSelect.vue';
 
 interface Subject {
     id: string;
@@ -353,17 +354,18 @@ const classLabel = (value: string | null) =>
                     <form class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5" @submit.prevent="submit">
                         <label class="block text-sm font-semibold"
                             >Classification
-                            <select v-model="form.classification" class="mt-2">
+                            <CustomSelect aria-label="Topic classification" v-model="form.classification" class="mt-2">
                                 <option value="topic">Main topic</option>
                                 <option value="subtopic">Subtopic</option>
                                 <option value="section">Supporting lesson section</option>
-                            </select>
+                            </CustomSelect>
                         </label>
                         <label class="block text-sm font-semibold"
                             >Suggestion name<input v-model="form.suggested_name" class="mt-2" maxlength="255"
                         /></label>
                         <label class="block text-sm font-semibold"
-                            >Subject<select
+                            >Subject<CustomSelect
+                                aria-label="Subject"
                                 v-model="form.subject_id"
                                 required
                                 class="mt-2"
@@ -376,24 +378,31 @@ const classLabel = (value: string | null) =>
                                 <option v-for="item in subjects" :key="item.id" :value="item.id">
                                     {{ item.name }} ({{ item.level.toUpperCase() }})
                                 </option>
-                            </select></label
+                            </CustomSelect></label
                         >
                         <Link v-if="canCreateTopic" :href="subjectsIndex.url()" class="inline-flex text-xs font-semibold text-primary hover:underline"
                             >Manage subjects</Link
                         >
                         <label class="block text-sm font-semibold"
-                            >Class<select v-model="form.class_level" required :disabled="!subject" class="mt-2" @change="form.topic_id = ''">
+                            >Class<CustomSelect
+                                aria-label="Class"
+                                v-model="form.class_level"
+                                required
+                                :disabled="!subject"
+                                class="mt-2"
+                                @change="form.topic_id = ''"
+                            >
                                 <option value="" disabled>Select class</option>
                                 <option v-for="item in classes[subject?.level ?? ''] ?? []" :key="item.value" :value="item.value">
                                     {{ item.label }}
                                 </option>
-                            </select></label
+                            </CustomSelect></label
                         >
                         <label class="block text-sm font-semibold"
-                            >Existing topic<select v-model="form.topic_id" class="mt-2">
+                            >Existing topic<CustomSelect aria-label="Topic" v-model="form.topic_id" class="mt-2">
                                 <option value="">{{ canCreateTopic ? 'Create or match a new topic below' : 'Select topic' }}</option>
                                 <option v-for="item in topics" :key="item.id" :value="item.id">{{ item.name }}</option>
-                            </select></label
+                            </CustomSelect></label
                         >
                         <label v-if="!form.topic_id && canCreateTopic" class="block text-sm font-semibold"
                             >New topic name<input v-model="form.new_topic_name" type="text" required maxlength="255" class="mt-2"
@@ -401,10 +410,10 @@ const classLabel = (value: string | null) =>
                         <template v-if="form.classification !== 'topic'">
                             <label class="block text-sm font-semibold"
                                 >{{ form.classification === 'subtopic' ? 'Existing subtopic' : 'Subtopic (optional)' }}
-                                <select v-model="form.subtopic_id" class="mt-2">
+                                <CustomSelect aria-label="Subtopic" v-model="form.subtopic_id" class="mt-2">
                                     <option value="">{{ form.classification === 'subtopic' ? 'Create or match below' : 'Parent topic only' }}</option>
                                     <option v-for="item in subtopics" :key="item.id" :value="item.id">{{ item.name }}</option>
-                                </select>
+                                </CustomSelect>
                             </label>
                             <label
                                 v-if="form.classification === 'subtopic' && !form.subtopic_id && canCreateTopic"
@@ -417,10 +426,10 @@ const classLabel = (value: string | null) =>
                             class="border-y border-gray-200 py-4"
                         >
                             <label class="block text-sm font-semibold"
-                                >Merge into suggestion<select v-model="form.merge_target_id" class="mt-2">
+                                >Merge into suggestion<CustomSelect aria-label="Merge into suggestion" v-model="form.merge_target_id" class="mt-2">
                                     <option value="">Select duplicate</option>
                                     <option v-for="item in mergeCandidates" :key="item.id" :value="item.id">{{ item.detected_topic }}</option>
-                                </select></label
+                                </CustomSelect></label
                             >
                             <button
                                 type="button"
