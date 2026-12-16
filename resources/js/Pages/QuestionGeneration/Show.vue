@@ -13,8 +13,8 @@ interface Source {
     chunk_id: string;
     document_id: string;
     document_title: string;
-    page_start: number;
-    page_end: number;
+    page_start: number | null;
+    page_end: number | null;
     similarity: number;
     content: string;
 }
@@ -200,8 +200,10 @@ const reviewStatusColor = (status: Draft['review_status']) =>
     ({ draft: 'text-yellow-700', approved: 'text-emerald-700', rejected: 'text-red-700', imported: 'text-blue-700' })[status];
 const reviewStatusDot = (status: Draft['review_status']) =>
     ({ draft: 'bg-yellow-500', approved: 'bg-emerald-600', rejected: 'bg-red-600', imported: 'bg-blue-600' })[status];
-const pageRange = (source: Source) =>
-    source.page_start === source.page_end ? `Page ${source.page_start}` : `Pages ${source.page_start}-${source.page_end}`;
+const pageRange = (source: Source) => {
+    if (!source.page_start) return 'Page unavailable';
+    return !source.page_end || source.page_start === source.page_end ? `Page ${source.page_start}` : `Pages ${source.page_start}-${source.page_end}`;
+};
 </script>
 
 <template>

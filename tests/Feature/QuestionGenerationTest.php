@@ -118,6 +118,20 @@ test('the job retrieves multiple approved documents excludes unapproved content 
     expect($run->fresh()->drafts)->toHaveCount(2);
 });
 
+test('generation preserves unavailable page attribution for unpaginated text sources', function () {
+    Http::fake(['ollama.test:11434/api/embed' => Http::response(['embeddings' => [generationVector(1.0)]])]);
+    [$subject, $topic] = generationCurriculum();
+    $run = generationRun(generationTeacher(), $subject, $topic);
+    $document = generationReadyDocument('Plain text algebra note', ['original_name' => 'lesson.md', 'extension' => 'md', 'mime_type' => 'text/plain']);
+    $chunk = generationEmbeddedChunk($document, 'Factorisation rewrites a quadratic expression as a product of linear factors.', 1.0);
+    $chunk->update(['metadata' => []]);
+    generationConfirmCoverage($topic, $chunk);
+    $retrieval = app(QuestionGenerationContextService::class)->build($run);
+    expect($retrieval['sources'][0]['page_start'])->toBeNull()
+        ->and($retrieval['sources'][0]['page_end'])->toBeNull()
+        ->and($retrieval['context'])->toContain('page unavailable')->not->toContain('| page 1]');
+});
+
 test('insufficient approved knowledge fails clearly without prompting deepseek', function () {
     [$subject, $topic] = generationCurriculum();
     $run = generationRun(generationTeacher(), $subject, $topic);

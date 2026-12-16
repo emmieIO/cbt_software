@@ -37,8 +37,11 @@ const load = async () => {
         <div v-for="source in sources" :key="source.id" class="mt-4 text-sm text-gray-600">
             <p class="font-semibold">{{ source.document_title }}</p>
             <p class="mt-1 text-xs">
-                {{ source.original_name }} · Version {{ source.chunk_version }} · Page {{ source.page_start ?? '?'
-                }}<span v-if="source.page_end !== source.page_start">–{{ source.page_end }}</span>
+                {{ source.original_name }} · Version {{ source.chunk_version }} ·
+                <template v-if="source.page_start">
+                    Page {{ source.page_start }}<span v-if="source.page_end && source.page_end !== source.page_start">–{{ source.page_end }}</span>
+                </template>
+                <span v-else>Page unavailable</span>
             </p>
             <p class="mt-1 text-xs">
                 {{ source.curriculum_snapshot.subject }} · {{ source.curriculum_snapshot.topic

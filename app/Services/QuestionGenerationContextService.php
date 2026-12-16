@@ -64,9 +64,9 @@ class QuestionGenerationContextService
         }
 
         $context = collect($sources)->map(function (array $source): string {
-            $page = $source['page_start'] === $source['page_end']
+            $page = $source['page_start'] === null ? 'page unavailable' : ($source['page_start'] === $source['page_end']
                 ? 'page '.$source['page_start']
-                : 'pages '.$source['page_start'].'-'.$source['page_end'];
+                : 'pages '.$source['page_start'].'-'.$source['page_end']);
 
             return "[SOURCE {$source['chunk_id']} | {$source['document_title']} | {$page}]\n{$source['content']}";
         })->implode("\n\n");
@@ -97,6 +97,8 @@ class QuestionGenerationContextService
             }
 
             $metadata = $chunk->metadata ?? [];
+            $pageStart = $metadata['page_start'] ?? $metadata['page'] ?? null;
+            $pageEnd = $metadata['page_end'] ?? $metadata['page'] ?? $pageStart;
             $sources[] = [
                 'chunk_id' => $chunk->id,
                 'chunk_version' => $chunk->chunk_version,
@@ -104,8 +106,8 @@ class QuestionGenerationContextService
                 'document_id' => $chunk->knowledge_document_id,
                 'document_title' => $chunk->document?->title ?? 'Untitled document',
                 'original_name' => $chunk->document?->original_name,
-                'page_start' => (int) ($metadata['page_start'] ?? $metadata['page'] ?? 1),
-                'page_end' => (int) ($metadata['page_end'] ?? $metadata['page'] ?? 1),
+                'page_start' => $pageStart !== null ? (int) $pageStart : null,
+                'page_end' => $pageEnd !== null ? (int) $pageEnd : null,
                 'similarity' => round((float) $chunk->getAttribute('similarity'), 6),
                 'content' => $chunk->content,
             ];

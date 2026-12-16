@@ -39,6 +39,7 @@ const props = defineProps<{
         embedding_status?: string;
     };
     documentTypes: string[];
+    supportedUploadExtensions: string[];
 }>();
 
 const page = usePage();
@@ -63,14 +64,25 @@ const upload = useForm<{
     file: null,
 });
 
-const hasFilters = computed(() => Object.values(filters.data()).some(Boolean));
+const activeFilterCount = computed(
+    () => [filters.document_type, filters.approval_status, filters.processing_status, filters.embedding_status].filter(Boolean).length,
+);
+const secondaryFilterCount = computed(() => [filters.processing_status, filters.embedding_status].filter(Boolean).length);
+const secondaryFiltersOpen = ref(secondaryFilterCount.value > 0);
+const hasFilters = computed(() => Boolean(filters.search) || activeFilterCount.value > 0);
+const acceptedUploadExtensions = computed(() => props.supportedUploadExtensions.map((extension) => `.${extension}`).join(','));
+const supportedUploadFormats = computed(() => props.supportedUploadExtensions.map((extension) => extension.toUpperCase()).join(', '));
 
 const applyFilters = () => {
     router.get(index.url(), filters.data(), { preserveState: true, replace: true });
 };
 
 const clearFilters = () => {
-    filters.reset();
+    filters.search = '';
+    filters.document_type = '';
+    filters.processing_status = '';
+    filters.approval_status = '';
+    filters.embedding_status = '';
     router.get(index.url(), {}, { preserveState: true, replace: true });
 };
 
@@ -177,16 +189,9 @@ const statusClass = (status: string) =>
                             <span class="mt-2 max-w-full truncate text-xs font-semibold text-gray-700 dark:text-gray-200">{{
                                 upload.file?.name ?? 'Choose a document'
                             }}</span>
-                            <span class="mt-1 text-[11px] text-gray-500">PDF, Word, text, Markdown, RTF or ODT. 25 MB max.</span>
+                            <span class="mt-1 text-[11px] text-gray-500">{{ supportedUploadFormats }}. 25 MB max.</span>
                         </label>
-                        <input
-                            id="document-file"
-                            type="file"
-                            class="sr-only"
-                            accept=".pdf,.doc,.docx,.txt,.md,.rtf,.odt"
-                            required
-                            @change="selectFile"
-                        />
+                        <input id="document-file" type="file" class="sr-only" :accept="acceptedUploadExtensions" required @change="selectFile" />
                         <p v-if="upload.errors.file" class="mt-1 text-xs text-red-600">{{ upload.errors.file }}</p>
                     </div>
                 </div>
@@ -198,50 +203,117 @@ const statusClass = (status: string) =>
                 </div>
             </form>
 
-            <form
-                class="grid gap-3 border-b border-gray-200 pb-5 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_160px_160px_160px_160px_auto] dark:border-green-900"
-                @submit.prevent="applyFilters"
-            >
-                <input v-model="filters.search" type="search" placeholder="Search title or filename" aria-label="Search documents" />
-                <CustomSelect v-model="filters.document_type" class="cursor-pointer" aria-label="Document type">
-                    <option value="">All document types</option>
-                    <option v-for="type in documentTypes" :key="type" :value="type">{{ titleCase(type) }}</option>
-                </CustomSelect>
-                <CustomSelect v-model="filters.processing_status" class="cursor-pointer" aria-label="Processing status">
-                    <option value="">All processing states</option>
-                    <option value="pending">Pending</option>
-                    <option value="processing">Processing</option>
-                    <option value="completed">Completed</option>
-                    <option value="failed">Failed</option>
-                </CustomSelect>
-                <CustomSelect v-model="filters.approval_status" class="cursor-pointer" aria-label="Approval status">
-                    <option value="">All approval states</option>
-                    <option value="pending">Pending</option>
-                    <option value="approved">Approved</option>
-                    <option value="rejected">Rejected</option>
-                </CustomSelect>
-                <CustomSelect v-model="filters.embedding_status" class="cursor-pointer" aria-label="Embedding status">
-                    <option value="">All embedding states</option>
-                    <option value="pending">Pending</option>
-                    <option value="processing">Processing</option>
-                    <option value="completed">Completed</option>
-                    <option value="failed">Failed</option>
-                </CustomSelect>
-                <div class="flex gap-2">
-                    <button type="submit" class="btn-secondary cursor-pointer">Filter</button>
-                    <button
-                        v-if="hasFilters"
-                        type="button"
-                        class="cursor-pointer text-sm font-semibold text-gray-500 hover:text-gray-900"
-                        @click="clearFilters"
-                    >
-                        Clear
-                    </button>
+            <form class="space-y-5 border-b border-gray-200 pb-6 dark:border-green-900" @submit.prevent="applyFilters">
+                <div>
+                    <label for="knowledge-search" class="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">Search documents</label>
+                    <div class="flex flex-col gap-3 sm:flex-row">
+                        <input
+                            id="knowledge-search"
+                            v-model="filters.search"
+                            type="search"
+                            placeholder="Search title or filename"
+                            class="min-w-0 flex-1"
+                        />
+                        <button type="submit" class="btn-primary justify-center">
+                            <svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.35-5.65a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            Search
+                        </button>
+                    </div>
                 </div>
+
+                <section aria-labelledby="knowledge-filters-heading" class="space-y-4 border-t border-gray-200 pt-5 dark:border-green-900">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <h2 id="knowledge-filters-heading" class="text-sm font-semibold text-gray-900 dark:text-gray-100">Filters</h2>
+                            <span v-if="activeFilterCount" class="text-xs font-medium text-primary dark:text-primary-light">
+                                {{ activeFilterCount }} active
+                            </span>
+                        </div>
+                        <button
+                            v-if="hasFilters"
+                            type="button"
+                            class="text-sm font-semibold text-gray-500 hover:text-primary dark:text-gray-400 dark:hover:text-gray-100"
+                            @click="clearFilters"
+                        >
+                            Clear all
+                        </button>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <CustomSelect id="filter-document-type" v-model="filters.document_type" label="Document type" aria-label="Document type">
+                            <option value="">All document types</option>
+                            <option v-for="type in documentTypes" :key="type" :value="type">{{ titleCase(type) }}</option>
+                        </CustomSelect>
+                        <CustomSelect
+                            id="filter-approval-status"
+                            v-model="filters.approval_status"
+                            label="Approval status"
+                            aria-label="Approval status"
+                        >
+                            <option value="">All approval states</option>
+                            <option value="pending">Pending</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                        </CustomSelect>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-gray-100"
+                            :aria-expanded="secondaryFiltersOpen"
+                            aria-controls="knowledge-secondary-filters"
+                            @click="secondaryFiltersOpen = !secondaryFiltersOpen"
+                        >
+                            <svg
+                                class="size-4 shrink-0 transition-transform"
+                                :class="{ 'rotate-180': secondaryFiltersOpen }"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                aria-hidden="true"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                            More filters<span v-if="secondaryFilterCount">({{ secondaryFilterCount }} active)</span>
+                        </button>
+                        <button type="submit" class="btn-secondary justify-center">Apply filters</button>
+                    </div>
+
+                    <div v-if="secondaryFiltersOpen" id="knowledge-secondary-filters" class="grid gap-4 sm:grid-cols-2">
+                        <CustomSelect
+                            id="filter-processing-status"
+                            v-model="filters.processing_status"
+                            label="Processing status"
+                            aria-label="Processing status"
+                        >
+                            <option value="">All processing states</option>
+                            <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                        </CustomSelect>
+                        <CustomSelect
+                            id="filter-embedding-status"
+                            v-model="filters.embedding_status"
+                            label="Embedding status"
+                            aria-label="Embedding status"
+                        >
+                            <option value="">All embedding states</option>
+                            <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                        </CustomSelect>
+                    </div>
+                </section>
             </form>
 
             <div class="overflow-hidden border border-gray-200 bg-white dark:border-green-900 dark:bg-green-950/30">
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-green-900">
                         <thead class="bg-gray-50 dark:bg-green-950/60">
                             <tr class="text-left text-[11px] font-semibold tracking-wide text-gray-500 uppercase">

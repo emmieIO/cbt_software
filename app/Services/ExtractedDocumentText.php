@@ -11,5 +11,6 @@ final readonly class ExtractedDocumentText
         public string $text,
         public array $pages,
         public string $method,
+        public bool $paginated = true,
     ) {}
 }

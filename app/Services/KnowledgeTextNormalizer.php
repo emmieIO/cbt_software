@@ -25,10 +25,11 @@ class KnowledgeTextNormalizer
 
         return new ExtractedDocumentText(
             text: collect($pages)
-                ->map(fn (array $page): string => '--- Page '.$page['number']." ---\n".$page['text'])
+                ->map(fn (array $page): string => $document->paginated ? '--- Page '.$page['number']." ---\n".$page['text'] : $page['text'])
                 ->implode("\n\n"),
             pages: $pages,
             method: $document->method,
+            paginated: $document->paginated,
         );
     }
 

@@ -26,7 +26,10 @@ class KnowledgeDocumentService
             throw new RuntimeException('The document checksum could not be calculated.');
         }
 
-        $path = $file->store('knowledge-documents/'.$uploader->id, $disk);
+        $originalExtension = strtolower($file->getClientOriginalExtension());
+        $extension = in_array($originalExtension, ['pdf', 'txt', 'md', ...OfficeDocumentTextExtractor::EXTENSIONS], true)
+            ? $originalExtension : strtolower($file->extension() ?: $originalExtension);
+        $path = $file->storeAs('knowledge-documents/'.$uploader->id, Str::random(40).'.'.$extension, $disk);
 
         if ($path === false) {
             throw new RuntimeException('The document could not be stored.');
@@ -39,7 +42,7 @@ class KnowledgeDocumentService
                 'disk' => $disk,
                 'path' => $path,
                 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
-                'extension' => strtolower($file->extension() ?: $file->getClientOriginalExtension()),
+                'extension' => $extension,
                 'size_bytes' => $file->getSize(),
                 'checksum' => $checksum,
                 'uploaded_by' => $uploader->id,

@@ -301,8 +301,9 @@ onUnmounted(() => {
         </aside>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden dark:bg-[color:var(--color-canvas-dark)]">
+            <!-- Keep the blurred header's stacking context above page content, below overlays. -->
             <header
-                class="flex h-20 shrink-0 items-center gap-2 border-b border-gray-200/80 bg-white/95 px-3 backdrop-blur-sm sm:gap-4 sm:px-5 lg:px-7 dark:border-green-950 dark:bg-green-950/95"
+                class="relative z-10 flex h-20 shrink-0 items-center gap-2 border-b border-gray-200/80 bg-white/95 px-3 backdrop-blur-sm sm:gap-4 sm:px-5 lg:px-7 dark:border-green-950 dark:bg-green-950/95"
             >
                 <button
                     @click="sidebarOpen = !sidebarOpen"

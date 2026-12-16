@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'documents' => [
+        'office_binary' => env('KNOWLEDGE_OFFICE_BINARY'),
+        'office_timeout' => (int) env('KNOWLEDGE_OFFICE_TIMEOUT', 120),
+        'max_converted_bytes' => 52_428_800,
+        'max_uncompressed_bytes' => 104_857_600,
+    ],
+
     'credits' => [
         'monthly_limit' => (int) env('AI_MONTHLY_QUESTION_CREDITS', 5000),
         'renewal_day' => (int) env('AI_CREDITS_RENEWAL_DAY', 1),

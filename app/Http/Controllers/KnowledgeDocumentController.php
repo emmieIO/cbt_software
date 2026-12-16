@@ -6,6 +6,7 @@ use App\Http\Requests\KnowledgeDocuments\StoreKnowledgeDocumentRequest;
 use App\Models\KnowledgeDocument;
 use App\Models\Subject;
 use App\Services\CurriculumStructureService;
+use App\Services\DocumentTextExtractionService;
 use App\Services\KnowledgeDocumentService;
 use App\Support\AcademicLevels;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ class KnowledgeDocumentController extends Controller
                 ->withQueryString(),
             'filters' => $filters,
             'documentTypes' => KnowledgeDocument::DOCUMENT_TYPES,
+            'supportedUploadExtensions' => fn (): array => app(DocumentTextExtractionService::class)->supportedUploadExtensions(),
         ]);
     }
 

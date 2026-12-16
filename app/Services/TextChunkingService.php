@@ -18,7 +18,7 @@ class TextChunkingService
      *     content: string,
      *     content_hash: string,
      *     estimated_token_count: int,
-     *     metadata: array{page_start: int, page_end: int}
+     *     metadata: array{page_start?: int, page_end?: int}
      * }>
      */
     public function chunk(ExtractedDocumentText $document): array
@@ -41,7 +41,7 @@ class TextChunkingService
                 && $currentTokens + $unit['tokens'] > self::MAX_TOKENS;
 
             if ($currentUnits !== [] && ($startsNewSection || $wouldExceedTarget || $wouldExceedMaximum)) {
-                $chunks[] = $this->makeChunk(count($chunks) + 1, $currentUnits);
+                $chunks[] = $this->makeChunk(count($chunks) + 1, $currentUnits, $document->paginated);
                 $currentUnits = $startsNewSection ? [] : $this->overlapUnits($currentUnits);
                 $currentTokens = array_sum(array_column($currentUnits, 'tokens'));
 
@@ -56,7 +56,7 @@ class TextChunkingService
         }
 
         if ($currentUnits !== []) {
-            $chunks[] = $this->makeChunk(count($chunks) + 1, $currentUnits);
+            $chunks[] = $this->makeChunk(count($chunks) + 1, $currentUnits, $document->paginated);
         }
 
         return $chunks;
@@ -271,10 +271,10 @@ class TextChunkingService
      *     content: string,
      *     content_hash: string,
      *     estimated_token_count: int,
-     *     metadata: array{page_start: int, page_end: int}
+     *     metadata: array{page_start?: int, page_end?: int}
      * }
      */
-    private function makeChunk(int $sequence, array $units): array
+    private function makeChunk(int $sequence, array $units, bool $paginated): array
     {
         $content = trim(implode("\n\n", array_column($units, 'text')));
 
@@ -283,10 +283,10 @@ class TextChunkingService
             'content' => $content,
             'content_hash' => hash('sha256', $content),
             'estimated_token_count' => $this->estimateTokenCount($content),
-            'metadata' => [
+            'metadata' => $paginated ? [
                 'page_start' => min(array_column($units, 'page')),
                 'page_end' => max(array_column($units, 'page')),
-            ],
+            ] : [],
         ];
     }
 }
